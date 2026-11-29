@@ -390,7 +390,7 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4 lg:gap-8">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4 lg:gap-8">
           {/* Zone 1: Brand logo */}
           <a
             href="#pemeriksaan"
@@ -401,7 +401,7 @@ export default function App() {
               src="/assets/aistudio/image_34381f7e.png"
               alt="CekNota AI"
               referrerPolicy="no-referrer"
-              className="h-9 sm:h-10 w-auto object-contain"
+              className="h-14 sm:h-16 w-auto object-contain"
             />
           </a>
 
