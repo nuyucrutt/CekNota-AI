@@ -9,6 +9,7 @@ import {
   Info,
 } from 'lucide-react';
 import type { UserProfile, UserRole } from '../types/audit';
+import { parseApiJson } from '../utils/api';
 
 interface LoginScreenProps {
   onLoginSuccess: (token: string, user: UserProfile) => void;
@@ -46,11 +47,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role }),
       });
-      const payload = (await res.json()) as {
+      const payload = await parseApiJson<{
         token?: string;
         user?: UserProfile;
         error?: string;
-      };
+      }>(res);
       if (!res.ok || !payload.token || !payload.user) {
         throw new Error(payload.error || 'Gagal membuka mode demo.');
       }
@@ -75,7 +76,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       try {
         const res = await fetch('/api/auth/status');
         if (res.ok) {
-          const data = (await res.json()) as AuthStatusResponse;
+          const data = await parseApiJson<AuthStatusResponse>(res);
           if (active) {
             setAuthStatus(data);
             if (!data.hasAdmin && !data.hasAtasan) {
@@ -125,11 +126,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           password,
         }),
       });
-      const payload = (await res.json()) as {
+      const payload = await parseApiJson<{
         token?: string;
         user?: UserProfile;
         error?: string;
-      };
+      }>(res);
       if (!res.ok || !payload.token || !payload.user) {
         throw new Error(payload.error || 'Username atau password tidak sesuai.');
       }
@@ -170,11 +171,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           password: setupPassword,
         }),
       });
-      const payload = (await res.json()) as {
+      const payload = await parseApiJson<{
         token?: string;
         user?: UserProfile;
         error?: string;
-      };
+      }>(res);
       if (!res.ok || !payload.token || !payload.user) {
         throw new Error(payload.error || 'Gagal mengaktifkan akun.');
       }

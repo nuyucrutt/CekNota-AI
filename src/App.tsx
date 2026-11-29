@@ -25,6 +25,7 @@ import {
   formatTimestamp,
   getDocumentTypeLabel,
 } from './utils/formatters';
+import { parseApiJson } from './utils/api';
 
 export default function App() {
   // Auth token & user held strictly in React memory (never localStorage/sessionStorage)
@@ -65,7 +66,7 @@ export default function App() {
       return;
     }
     if (!res.ok) return;
-    const data = (await res.json()) as {
+    const data = await parseApiJson<{
       audits?: AuditHistoryItem[];
       settings?: {
         generalCap?: number;
@@ -73,7 +74,7 @@ export default function App() {
         monthlyBudget?: number;
         monthlyNoReceiptMaxPercent?: number;
       };
-    };
+    }>(res);
     const loaded = Array.isArray(data.audits) ? data.audits : [];
     setHistory(loaded);
     setCurrentAuditId((prev) =>
@@ -94,7 +95,7 @@ export default function App() {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return;
-    const data = (await res.json()) as { users?: TeamMemberAccount[] };
+    const data = await parseApiJson<{ users?: TeamMemberAccount[] }>(res);
     if (Array.isArray(data.users)) {
       setTeamMembers(data.users);
     }
@@ -219,10 +220,10 @@ export default function App() {
         }),
       });
 
-      const payload = (await response.json()) as {
+      const payload = await parseApiJson<{
         audit?: AuditHistoryItem;
         error?: string;
-      };
+      }>(response);
       if (response.status === 401) {
         handleLogout();
         return;
@@ -260,10 +261,10 @@ export default function App() {
         },
         body: JSON.stringify({ note, correction }),
       });
-      const payload = (await response.json()) as {
+      const payload = await parseApiJson<{
         audit?: AuditHistoryItem;
         error?: string;
-      };
+      }>(response);
       if (!response.ok || !payload.audit) {
         throw new Error(payload.error || 'Gagal menyimpan klarifikasi.');
       }
@@ -291,10 +292,10 @@ export default function App() {
         },
         body: JSON.stringify({ approverName, note }),
       });
-      const payload = (await response.json()) as {
+      const payload = await parseApiJson<{
         audit?: AuditHistoryItem;
         error?: string;
-      };
+      }>(response);
       if (!response.ok || !payload.audit) {
         throw new Error(payload.error || 'Gagal menyetujui transaksi.');
       }
@@ -313,7 +314,7 @@ export default function App() {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       if (!response.ok) {
-        const payload = (await response.json()) as { error?: string };
+        const payload = await parseApiJson<{ error?: string }>(response);
         throw new Error(payload.error || 'Gagal menghapus riwayat.');
       }
       setHistory((prev) => {
@@ -343,10 +344,10 @@ export default function App() {
       },
       body: JSON.stringify(params),
     });
-    const payload = (await response.json()) as {
+    const payload = await parseApiJson<{
       users?: TeamMemberAccount[];
       error?: string;
-    };
+    }>(response);
     if (!response.ok) {
       throw new Error(payload.error || 'Gagal menyimpan akun tim.');
     }
@@ -362,7 +363,7 @@ export default function App() {
       headers: { Authorization: `Bearer ${authToken}` },
     });
     if (!response.ok) {
-      const payload = (await response.json()) as { error?: string };
+      const payload = await parseApiJson<{ error?: string }>(response);
       setAuthError(payload.error || 'Gagal menghapus akun tim.');
       return;
     }
