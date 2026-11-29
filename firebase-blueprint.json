@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi dan peran akses (Admin atau Atasan) untuk AuditLens AI.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID milik pengguna."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Alamat email Google terverifikasi milik pengguna."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nama tampilan pengguna."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "atasan"],
+          "description": "Peran akses pengguna: admin (hanya input) atau atasan (persetujuan dan dasbor penuh)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil dari server."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Penetapan peran email anggota tim oleh Atasan sebelum atau sesudah login pertama.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email anggota tim yang diberi peran."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "atasan"],
+          "description": "Peran yang diberikan kepada anggota tim."
+        },
+        "addedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Atasan yang menetapkan peran."
+        },
+        "addedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email Atasan yang menetapkan peran."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan entri undangan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan entri undangan."
+        }
+      },
+      "required": ["email", "role", "addedByUid", "addedByEmail", "createdAt", "updatedAt"]
+    },
+    "PolicySettings": {
+      "title": "PolicySettings",
+      "description": "Konfigurasi plafon petty cash perusahaan dan email atasan peninjau utama.",
+      "type": "object",
+      "properties": {
+        "generalCap": {
+          "type": "number",
+          "description": "Plafon maksimal umum dalam Rupiah."
+        },
+        "noReceiptCap": {
+          "type": "number",
+          "description": "Batas maksimal transaksi tanpa nota dalam Rupiah."
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "description": "Total anggaran pengeluaran bulanan dalam Rupiah."
+        },
+        "monthlyNoReceiptMaxPercent": {
+          "type": "number",
+          "description": "Persentase maksimal akumulasi transaksi tanpa nota per bulan."
+        },
+        "primarySupervisorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email atasan utama yang berwenang meninjau pengajuan baru."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Atasan yang terakhir memperbarui kebijakan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan kebijakan."
+        }
+      },
+      "required": [
+        "generalCap",
+        "noReceiptCap",
+        "monthlyBudget",
+        "monthlyNoReceiptMaxPercent",
+        "primarySupervisorEmail",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "AuditPolicy": {
+      "title": "AuditPolicy",
+      "description": "Snapshot kebijakan plafon saat audit dijalankan.",
+      "type": "object",
+      "properties": {
+        "generalCap": {
+          "type": "number"
+        },
+        "noReceiptCap": {
+          "type": "number"
+        },
+        "monthlyBudget": {
+          "type": "number"
+        },
+        "monthlyNoReceiptMaxPercent": {
+          "type": "number"
+        }
+      },
+      "required": ["generalCap", "noReceiptCap", "monthlyBudget", "monthlyNoReceiptMaxPercent"]
+    },
+    "AuditResultData": {
+      "title": "AuditResultData",
+      "description": "Hasil pemeriksaan AI, klarifikasi manual, koreksi nominal, dan otorisasi atasan.",
+      "type": "object",
+      "properties": {
+        "documentType": {
+          "type": "string",
+          "enum": ["STRUK_RESMI", "NOTA_MANUAL", "TANPA_NOTA_WARUNG"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "WAJAR",
+            "PERLU_KLARIFIKASI",
+            "TIDAK_WAJAR",
+            "PENDING_APPROVAL",
+            "WAJAR_DENGAN_CATATAN",
+            "DISETUJUI_ATASAN"
+          ]
+        },
+        "originalStatus": {
+          "type": "string",
+          "enum": ["WAJAR", "PERLU_KLARIFIKASI", "TIDAK_WAJAR", "PENDING_APPROVAL"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "merchantName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "transactionDate": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "checks": {
+          "type": "array"
+        },
+        "bpkkVoucher": {
+          "type": "object"
+        },
+        "amountCorrection": {
+          "type": "object"
+        },
+        "manualClarification": {
+          "type": "object"
+        },
+        "supervisorApproval": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "documentType",
+        "status",
+        "score",
+        "summary",
+        "merchantName",
+        "transactionDate",
+        "totalAmount",
+        "checks"
+      ]
+    },
+    "AuditRecord": {
+      "title": "AuditRecord",
+      "description": "Rekam jejak pemeriksaan bukti transaksi petty cash UMKM.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID penginput bukti transaksi."
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nama penginput bukti transaksi."
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email penginput bukti transaksi."
+        },
+        "supervisorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email atasan peninjau yang berhak memantau dan menyetujui."
+        },
+        "auditedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Timestamp ISO8601 saat audit selesai."
+        },
+        "fieldContext": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Konteks lapangan tambahan dari staf."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Nama file bukti transaksi."
+        },
+        "policy": {
+          "type": "object",
+          "$ref": "#/entities/AuditPolicy"
+        },
+        "result": {
+          "type": "object",
+          "$ref": "#/entities/AuditResultData"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerName",
+        "ownerEmail",
+        "supervisorEmail",
+        "auditedAt",
+        "fieldContext",
+        "fileName",
+        "policy",
+        "result",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil dan peran akses pengguna (terisolasi per pemilik atau Atasan)."
+    },
+    "/teamInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Daftar penetapan peran tim berdasarkan hash SHA-256 email yang dikelola oleh Atasan."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PolicySettings" },
+      "description": "Konfigurasi plafon kebijakan petty cash dan atasan peninjau utama."
+    },
+    "/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditRecord" },
+      "description": "Rekam audit bukti transaksi petty cash dengan pemisahan hak input Admin dan otorisasi Atasan."
+    }
+  }
+}

@@ -1,0 +1,369 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAtasan() {
+      return isVerifiedSignedIn() && request.auth.token.email.lower() == 'nuyha1221@gmail.com';
+    }
+
+    function emailInviteId() {
+      return hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
+    }
+
+    function isInvitedAtasan() {
+      return isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/teamInvites/$(emailInviteId())) &&
+        get(/databases/$(database)/documents/teamInvites/$(emailInviteId())).data.role == 'atasan' &&
+        get(/databases/$(database)/documents/teamInvites/$(emailInviteId())).data.email == request.auth.token.email.lower();
+    }
+
+    function isAtasan() {
+      return isBootstrappedAtasan() || (
+        isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'atasan'
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'atasan'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeamInvite(data) {
+      return data.keys().hasAll(['email', 'role', 'addedByUid', 'addedByEmail', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'addedByUid', 'addedByEmail', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['admin', 'atasan'] &&
+        isValidId(data.addedByUid) &&
+        data.addedByEmail is string && data.addedByEmail.size() >= 3 && data.addedByEmail.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPolicySettings(data) {
+      return data.keys().hasAll([
+          'generalCap',
+          'noReceiptCap',
+          'monthlyBudget',
+          'monthlyNoReceiptMaxPercent',
+          'primarySupervisorEmail',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'generalCap',
+          'noReceiptCap',
+          'monthlyBudget',
+          'monthlyNoReceiptMaxPercent',
+          'primarySupervisorEmail',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.generalCap is number && data.generalCap >= 0 && data.generalCap <= 100000000 &&
+        data.noReceiptCap is number && data.noReceiptCap >= 0 && data.noReceiptCap <= 100000000 &&
+        data.monthlyBudget is number && data.monthlyBudget >= 0 && data.monthlyBudget <= 10000000000 &&
+        data.monthlyNoReceiptMaxPercent is number && data.monthlyNoReceiptMaxPercent >= 0 && data.monthlyNoReceiptMaxPercent <= 100 &&
+        data.primarySupervisorEmail is string && data.primarySupervisorEmail.size() >= 3 && data.primarySupervisorEmail.size() <= 160 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditPolicy(policy) {
+      return policy is map &&
+        policy.keys().hasAll(['generalCap', 'noReceiptCap', 'monthlyBudget', 'monthlyNoReceiptMaxPercent']) &&
+        policy.keys().hasOnly(['generalCap', 'noReceiptCap', 'monthlyBudget', 'monthlyNoReceiptMaxPercent']) &&
+        policy.generalCap is number && policy.generalCap >= 0 &&
+        policy.noReceiptCap is number && policy.noReceiptCap >= 0 &&
+        policy.monthlyBudget is number && policy.monthlyBudget >= 0 &&
+        policy.monthlyNoReceiptMaxPercent is number && policy.monthlyNoReceiptMaxPercent >= 0 && policy.monthlyNoReceiptMaxPercent <= 100;
+    }
+
+    function isValidCheckItem(item) {
+      return item is map &&
+        item.keys().hasAll(['aspect', 'status', 'detail']) &&
+        item.keys().hasOnly(['aspect', 'status', 'detail']) &&
+        item.aspect is string && item.aspect.size() >= 1 && item.aspect.size() <= 160 &&
+        item.status in ['OK', 'WARNING', 'ERROR'] &&
+        item.detail is string && item.detail.size() >= 1 && item.detail.size() <= 1000;
+    }
+
+    function isValidBpkkVoucher(v) {
+      return v is map &&
+        v.keys().hasAll(['voucherNumber', 'warungName', 'description', 'claimedAmount', 'requesterName', 'createdAt']) &&
+        v.keys().hasOnly(['voucherNumber', 'warungName', 'description', 'claimedAmount', 'requesterName', 'createdAt']) &&
+        v.voucherNumber is string && v.voucherNumber.size() >= 3 && v.voucherNumber.size() <= 40 &&
+        v.warungName is string && v.warungName.size() >= 1 && v.warungName.size() <= 120 &&
+        v.description is string && v.description.size() >= 1 && v.description.size() <= 300 &&
+        v.claimedAmount is number && v.claimedAmount >= 0 &&
+        v.requesterName is string && v.requesterName.size() >= 1 && v.requesterName.size() <= 100 &&
+        v.createdAt is string && v.createdAt.size() >= 10 && v.createdAt.size() <= 40;
+    }
+
+    function isValidAmountCorrection(c) {
+      return c is map &&
+        c.keys().hasAll(['originalAmount', 'correctedAmount', 'reason', 'correctedAt']) &&
+        c.keys().hasOnly(['originalAmount', 'correctedAmount', 'reason', 'correctedAt']) &&
+        c.originalAmount is number && c.originalAmount >= 0 &&
+        c.correctedAmount is number && c.correctedAmount > 0 &&
+        c.reason is string && c.reason.size() >= 5 && c.reason.size() <= 600 &&
+        c.correctedAt is string && c.correctedAt.size() >= 10 && c.correctedAt.size() <= 40;
+    }
+
+    function isValidManualClarification(m) {
+      return m is map &&
+        m.keys().hasAll(['note', 'verifiedAt']) &&
+        m.keys().hasOnly(['note', 'verifiedAt']) &&
+        m.note is string && m.note.size() >= 5 && m.note.size() <= 600 &&
+        m.verifiedAt is string && m.verifiedAt.size() >= 10 && m.verifiedAt.size() <= 40;
+    }
+
+    function isValidSupervisorApproval(s) {
+      return s is map &&
+        s.keys().hasAll(['approverName', 'approverUid', 'note', 'approvedAt']) &&
+        s.keys().hasOnly(['approverName', 'approverUid', 'note', 'approvedAt']) &&
+        s.approverName is string && s.approverName.size() >= 2 && s.approverName.size() <= 120 &&
+        isValidId(s.approverUid) &&
+        s.note is string && s.note.size() <= 500 &&
+        s.approvedAt is string && s.approvedAt.size() >= 10 && s.approvedAt.size() <= 40;
+    }
+
+    function isValidAuditResult(r) {
+      return r is map &&
+        r.keys().hasAll(['documentType', 'status', 'score', 'summary', 'merchantName', 'transactionDate', 'totalAmount', 'checks']) &&
+        r.keys().hasOnly([
+          'documentType',
+          'status',
+          'originalStatus',
+          'score',
+          'summary',
+          'merchantName',
+          'transactionDate',
+          'totalAmount',
+          'checks',
+          'bpkkVoucher',
+          'amountCorrection',
+          'manualClarification',
+          'supervisorApproval'
+        ]) &&
+        r.documentType in ['STRUK_RESMI', 'NOTA_MANUAL', 'TANPA_NOTA_WARUNG'] &&
+        r.status in ['WAJAR', 'PERLU_KLARIFIKASI', 'TIDAK_WAJAR', 'PENDING_APPROVAL', 'WAJAR_DENGAN_CATATAN', 'DISETUJUI_ATASAN'] &&
+        (!('originalStatus' in r) || r.originalStatus in ['WAJAR', 'PERLU_KLARIFIKASI', 'TIDAK_WAJAR', 'PENDING_APPROVAL']) &&
+        r.score is number && r.score >= 0 && r.score <= 100 &&
+        r.summary is string && r.summary.size() >= 1 && r.summary.size() <= 1200 &&
+        r.merchantName is string && r.merchantName.size() >= 1 && r.merchantName.size() <= 160 &&
+        r.transactionDate is string && r.transactionDate.size() >= 1 && r.transactionDate.size() <= 64 &&
+        r.totalAmount is number && r.totalAmount >= 0 && r.totalAmount <= 1000000000 &&
+        r.checks is list && r.checks.size() >= 1 && r.checks.size() <= 20 &&
+        isValidCheckItem(r.checks[0]) &&
+        (!('bpkkVoucher' in r) || isValidBpkkVoucher(r.bpkkVoucher)) &&
+        (!('amountCorrection' in r) || isValidAmountCorrection(r.amountCorrection)) &&
+        (!('manualClarification' in r) || isValidManualClarification(r.manualClarification)) &&
+        (!('supervisorApproval' in r) || isValidSupervisorApproval(r.supervisorApproval));
+    }
+
+    function isValidAuditRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'ownerName',
+          'ownerEmail',
+          'supervisorEmail',
+          'auditedAt',
+          'fieldContext',
+          'fileName',
+          'policy',
+          'result',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid',
+          'ownerName',
+          'ownerEmail',
+          'supervisorEmail',
+          'auditedAt',
+          'fieldContext',
+          'fileName',
+          'policy',
+          'result',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120 &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160 &&
+        data.supervisorEmail is string && data.supervisorEmail.size() >= 3 && data.supervisorEmail.size() <= 160 &&
+        data.auditedAt is string && data.auditedAt.size() >= 10 && data.auditedAt.size() <= 40 &&
+        data.fieldContext is string && data.fieldContext.size() <= 500 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        isValidAuditPolicy(data.policy) &&
+        isValidAuditResult(data.result) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Match Blocks
+    match /users/{userId} {
+      allow get: if isVerifiedSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId || isAtasan()
+      );
+      allow list: if isBootstrappedAtasan() || (
+        isVerifiedSignedIn() && existing().uid == request.auth.uid
+      );
+
+      allow create: if isVerifiedSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().role == 'admin' ||
+          (incoming().role == 'atasan' && (isBootstrappedAtasan() || isInvitedAtasan()))
+        );
+
+      allow update: if isVerifiedSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == 'atasan' &&
+            (isBootstrappedAtasan() || isInvitedAtasan()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt'])
+          ) ||
+          (
+            isAtasan() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /teamInvites/{inviteId} {
+      allow get: if isVerifiedSignedIn() && isValidId(inviteId) && (
+        isAtasan() || existing().email == request.auth.token.email.lower()
+      );
+      allow list: if isBootstrappedAtasan() || (
+        isVerifiedSignedIn() && existing().email == request.auth.token.email.lower()
+      );
+
+      allow create: if isAtasan() && isValidId(inviteId) &&
+        isValidTeamInvite(incoming()) &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().addedByEmail == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAtasan() && isValidId(inviteId) &&
+        isValidTeamInvite(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'addedByUid', 'addedByEmail', 'updatedAt']);
+
+      allow delete: if isAtasan() && isValidId(inviteId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isVerifiedSignedIn() && isValidId(settingId) && settingId == 'default';
+      allow list: if false;
+
+      allow create, update: if isAtasan() && isValidId(settingId) && settingId == 'default' &&
+        isValidPolicySettings(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /audits/{auditId} {
+      allow get: if isVerifiedSignedIn() && isValidId(auditId) && (
+        existing().ownerUid == request.auth.uid ||
+        existing().supervisorEmail == request.auth.token.email.lower() ||
+        isAtasan()
+      );
+
+      allow list: if isVerifiedSignedIn() && (
+        existing().ownerUid == request.auth.uid ||
+        existing().supervisorEmail == request.auth.token.email.lower() ||
+        isBootstrappedAtasan()
+      );
+
+      allow create: if isVerifiedSignedIn() && isValidId(auditId) &&
+        isValidAuditRecord(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().result.status != 'DISETUJUI_ATASAN' &&
+        !('supervisorApproval' in incoming().result);
+
+      allow update: if isVerifiedSignedIn() && isValidId(auditId) &&
+        isValidAuditRecord(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAtasan() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['result', 'supervisorEmail', 'updatedAt']) &&
+            (
+              incoming().result.status != 'DISETUJUI_ATASAN' ||
+              (
+                'supervisorApproval' in incoming().result &&
+                incoming().result.supervisorApproval.approverUid == request.auth.uid
+              )
+            )
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().result.status != 'DISETUJUI_ATASAN' &&
+            incoming().result.status in ['PENDING_APPROVAL', 'WAJAR_DENGAN_CATATAN'] &&
+            !('supervisorApproval' in incoming().result) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['result', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAtasan() && isValidId(auditId);
+    }
+  }
+}
